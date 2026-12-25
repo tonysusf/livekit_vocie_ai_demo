@@ -26,7 +26,7 @@ function showMicrophoneError(error: Error) {
 function Demo() {
   const session = useSessionContext();
   const agent = useAgent();
-  const timeUp = useRef(false);
+  const endedByAgent = useRef(false);
   const { events, endsAt, clearEvents } = useDemoEvents(session.room, {
     onAgentError: () => {
       toast.error('The AI stopped working', {
@@ -36,10 +36,18 @@ function Demo() {
       session.end();
     },
     onTimeUp: () => {
-      timeUp.current = true;
+      endedByAgent.current = true;
       toast.info('Time is up', {
         id: 'time-up',
         description: 'Each demo call has a time limit. Press Talk now to start a new one.',
+        duration: 15_000,
+      });
+    },
+    onCallEnded: () => {
+      endedByAgent.current = true;
+      toast.info('Call ended by the receptionist', {
+        id: 'call-ended',
+        description: 'Press Talk now to call again.',
         duration: 15_000,
       });
     },
@@ -62,8 +70,8 @@ function Demo() {
   }, [session.internal]);
 
   useEffect(() => {
-    // At the time limit the agent leaves on purpose, a moment before the call closes.
-    if (!isConnected || agent.state !== 'failed' || timeUp.current) return;
+    // When the agent ends the call, it leaves on purpose a moment before the call closes.
+    if (!isConnected || agent.state !== 'failed' || endedByAgent.current) return;
     toast.error('The AI did not join the call', {
       id: 'agent',
       description: 'Our receptionist may be busy. Please try again in a minute.',
@@ -77,7 +85,7 @@ function Demo() {
     const abort = new AbortController();
     startAbort.current = abort;
 
-    timeUp.current = false;
+    endedByAgent.current = false;
     clearEvents();
     setIsStarting(true);
     try {

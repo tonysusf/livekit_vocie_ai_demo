@@ -4,7 +4,6 @@ Next Door Plumbing is a made-up business. Times and bookings are pretend and are
 forgotten when the call ends.
 """
 
-import asyncio
 import logging
 import textwrap
 
@@ -25,6 +24,7 @@ from livekit.agents import (
 )
 from livekit.plugins import ai_coustics
 
+from call_ending import QUIET_SECONDS, CallEnding
 from demo_events import TOPIC, DemoEvents
 
 logger = logging.getLogger("agent")
@@ -36,9 +36,6 @@ AGENT_NAME = "next-door-plumbing"
 
 # Each call ends after this long. The web page gets the number from here.
 CALL_LIMIT_SECONDS = 3 * 60
-# If the goodbye takes longer than this, end the call anyway.
-GOODBYE_TIMEOUT_SECONDS = 10
-GOODBYE = "I'm sorry, we're out of time for this call. Thanks for calling. Goodbye!"
 
 URGENT_TIMES = ["today at 2 PM", "today at 4 PM"]
 NORMAL_TIMES = ["tomorrow at 9 AM", "tomorrow at 1 PM"]
@@ -71,7 +68,17 @@ INSTRUCTIONS = textwrap.dedent(
     3. Once they pick a time, ask for their name, address and phone number, one at a time.
     4. Read the details back and ask if they are right.
     5. Call book_visit only after the caller says yes.
-    6. Tell them it is booked only after book_visit succeeds.
+    6. Tell them it is booked only after book_visit succeeds. Say the day and time, then
+       ask if there is anything else you can help with.
+
+    # Ending the call
+
+    - When the caller makes it clear they are finished, for example "no, that's all" or
+      "bye", call end_call. It says goodbye and hangs up, so do not say goodbye yourself.
+    - After a gas warning, call end_call once they understand, so they can leave.
+    - If they ask something else, help them. If they ask you to wait, wait.
+    - If you are not sure they are finished, ask. Do not end the call in the middle of a
+      booking unless they say goodbye.
 
     # Prices
 
@@ -82,8 +89,9 @@ INSTRUCTIONS = textwrap.dedent(
 
 
 class Receptionist(Agent):
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, ending: CallEnding, **kwargs) -> None:
         super().__init__(instructions=INSTRUCTIONS, **kwargs)
+        self._ending = ending
         self._offered_times: list[str] = []
 
     @function_tool()
@@ -122,27 +130,22 @@ class Receptionist(Agent):
                 "its times exactly as written."
             )
         # A real app would save the booking here.
+        self._ending.visit_booked()
         return f"Booked for {time}"
 
+    @function_tool()
+    async def end_call(self, context: RunContext) -> None:
+        """Say goodbye and hang up. Call this only when the caller is clearly finished.
 
-async def end_call_at_limit(
-    ctx: JobContext, session: AgentSession, events: DemoEvents
-) -> None:
-    """Wait for the time limit, say goodbye, then end the call for everyone."""
-    await asyncio.sleep(CALL_LIMIT_SECONDS)
-
-    async def say_goodbye() -> None:
-        await events.send_time_up()
-        await session.interrupt(force=True)
-        await session.say(GOODBYE, allow_interruptions=False).wait_for_playout()
-
-    try:
-        await asyncio.wait_for(say_goodbye(), GOODBYE_TIMEOUT_SECONDS)
-    except Exception:
-        logger.warning("could not say goodbye at the time limit", exc_info=True)
-
-    await ctx.delete_room()
-    ctx.shutdown(reason="time limit")
+        Do not call this when the caller asks you to wait or has another question, or when
+        you are not sure. Do not say anything else when you call this.
+        """
+        if self._ending.must_ask_first:
+            raise ToolError(
+                "Not yet. Tell the caller the visit is booked, ask if there is anything "
+                "else, and wait for the answer."
+            )
+        self._ending.hang_up(after=context.speech_handle)
 
 
 server = AgentServer()
@@ -172,6 +175,7 @@ async def receptionist(ctx: JobContext) -> None:
             preemptive_generation={"enabled": True},
         ),
         expressive=True,
+        user_away_timeout=QUIET_SECONDS,
     )
 
     events = DemoEvents(
@@ -179,9 +183,11 @@ async def receptionist(ctx: JobContext) -> None:
     )
     events.attach(session)
     ctx.add_shutdown_callback(events.aclose)
+    ending = CallEnding(ctx, session, events)
+    ctx.add_shutdown_callback(ending.aclose)
 
     await session.start(
-        agent=Receptionist(),
+        agent=Receptionist(ending),
         room=ctx.room,
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(
@@ -195,12 +201,7 @@ async def receptionist(ctx: JobContext) -> None:
 
     # The limit runs here, not in the page, so a caller can't switch it off.
     events.send_time_limit(CALL_LIMIT_SECONDS)
-    timer = asyncio.create_task(end_call_at_limit(ctx, session, events))
-
-    async def stop_timer() -> None:
-        timer.cancel()
-
-    ctx.add_shutdown_callback(stop_timer)
+    ending.start(CALL_LIMIT_SECONDS)
 
     await session.generate_reply(
         instructions="Greet the caller, say this is Next Door Plumbing, and ask how you can help."

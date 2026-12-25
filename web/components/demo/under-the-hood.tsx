@@ -141,6 +141,7 @@ function SpeedPanel({ replies }: { replies: LatencyEvent[] }) {
 const TOOL_TITLES: Record<string, { running: string; done: string }> = {
   get_available_times: { running: 'Checking times', done: 'Checked times' },
   book_visit: { running: 'Booking visit', done: 'Booked visit' },
+  end_call: { running: 'Hanging up', done: 'Decided to hang up' },
 };
 
 function toolTitle({ name, status }: ToolEvent) {
@@ -174,6 +175,10 @@ function ActionsPanel({ actions }: { actions: DemoEvent[] }) {
                   </dl>
                 )}
                 {action.result && <p className="mt-1 text-xs">Result: {action.result}</p>}
+              </li>
+            ) : action.type === 'call_ended' ? (
+              <li key={action.id} className="border-primary border-l-2 pl-3">
+                <p className="text-sm font-medium">Said goodbye and ended the call</p>
               </li>
             ) : (
               <li key={`interrupted-${action.id}`} className="border-l-2 pl-3">
