@@ -25,7 +25,13 @@ export interface InterruptedEvent {
   id: string;
 }
 
-export type DemoEvent = ToolEvent | LatencyEvent | InterruptedEvent;
+/** The receptionist said goodbye and is hanging up. */
+export interface CallEndedEvent {
+  type: 'call_ended';
+  id: string;
+}
+
+export type DemoEvent = ToolEvent | LatencyEvent | InterruptedEvent | CallEndedEvent;
 
 /** The agent's AI models failed, so the call cannot go on. */
 interface ErrorEvent {
@@ -46,6 +52,7 @@ interface TimeUpEvent {
 interface AgentEventHandlers {
   onAgentError: () => void;
   onTimeUp: () => void;
+  onCallEnded: () => void;
 }
 
 /** Adds an event to the list. A tool's second event updates its first one. */
@@ -77,7 +84,10 @@ export function useDemoEvents(room: Room, handlers: AgentEventHandlers) {
         if (event.type === 'error') handlersRef.current.onAgentError();
         else if (event.type === 'time_up') handlersRef.current.onTimeUp();
         else if (event.type === 'time_limit') setEndsAt(Date.now() + event.seconds * 1000);
-        else setEvents((previous) => addEvent(previous, event));
+        else {
+          if (event.type === 'call_ended') handlersRef.current.onCallEnded();
+          setEvents((previous) => addEvent(previous, event));
+        }
       } catch (error) {
         console.warn('Ignored a demo event that could not be read', error);
       }

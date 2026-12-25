@@ -2,8 +2,8 @@
 
 The page already gets the transcript and the agent's state (listening, thinking,
 speaking) from LiveKit. This module sends the rest: tool calls, reply speed,
-interruptions, and the time limit. Each one is a small JSON message, sent through the room as a
-LiveKit text stream.
+interruptions, the time limit, and why the call ended. Each one is a small JSON
+message, sent through the room as a LiveKit text stream.
 """
 
 import asyncio
@@ -24,6 +24,9 @@ logger = logging.getLogger("agent.events")
 
 # The web page listens on the same topic. See web/hooks/use-demo-events.ts
 TOPIC = "demo.events"
+
+# A message that gets stuck must not keep the call open.
+SEND_TIMEOUT_SECONDS = 3
 
 SendText = Callable[[str], Awaitable[Any]]
 
@@ -57,9 +60,18 @@ class DemoEvents:
         self._queue.put_nowait({"type": "time_limit", "seconds": seconds})
 
     async def send_time_up(self) -> None:
+        await self._send_before_closing({"type": "time_up"})
+
+    async def send_call_ended(self) -> None:
+        await self._send_before_closing({"type": "call_ended", "id": "call_ended"})
+
+    async def _send_before_closing(self, event: dict[str, Any]) -> None:
         """Wait until the page has been told, because the room closes soon after."""
-        self._queue.put_nowait({"type": "time_up"})
-        await self._queue.join()
+        self._queue.put_nowait(event)
+        try:
+            await asyncio.wait_for(self._queue.join(), SEND_TIMEOUT_SECONDS)
+        except TimeoutError:
+            logger.warning("could not tell the page why the call is ending")
 
     async def _run(self) -> None:
         while True:

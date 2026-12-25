@@ -15,7 +15,58 @@ Web page (Next.js)  <->  LiveKit room  <->  Voice agent (Python)
 ```
 
 - `web/` is the page. It also creates the token that lets your browser join a room.
-- `agent/` is the AI receptionist. It has two actions: check times and book a visit.
+- `agent/` is the AI receptionist. It has three actions: check times, book a visit
+  and end the call.
+
+## How the voice agent works
+
+**One turn of the call.** Your voice goes through three AI models, one after another:
+
+1. Speech to text turns what you say into words.
+2. The AI model reads the conversation so far and decides what to say or do.
+3. Text to speech says the answer out loud.
+
+A fourth, smaller model listens for when you have finished talking, so the agent doesn't
+answer while you are only pausing. If you talk over the agent, it stops and listens.
+
+**How it knows what to ask.** There is no fixed script. `INSTRUCTIONS` in
+`agent/src/agent.py` is a page of plain English that tells the AI model what to find out and
+in what order: the problem, how urgent it is, a time, then name, address and phone number.
+The model chooses the words.
+
+**Where the appointment times come from.** They are pretend times written in the code: two
+for urgent problems and two for the rest. There is no calendar. The agent looks them up with
+`get_available_times`, and `book_visit` refuses any time that was not offered. This app
+doesn't save the booking anywhere.
+
+**What it knows about plumbing.** General knowledge comes from the AI model, which was not
+trained specially for this demo and has no plumbing documents to look things up in. The
+shop's own rules are in `INSTRUCTIONS`: what counts as urgent, what to do about a gas smell,
+the visit fee, and never quoting a repair price. The model can still make mistakes.
+
+**How it decides to hang up.**
+
+- The AI model ends the call when you make it clear you are finished, such as "no, that's
+  all" or "bye". After a booking, the code makes it wait for you to speak again first.
+- If nobody speaks for 15 seconds after a booking, it asks "Are you still there?" It hangs
+  up after 10 more seconds of silence.
+- If you speak during either goodbye, the call goes on.
+- Every call ends after 3 minutes, whatever is happening.
+
+**To change something, edit this:**
+
+| What | File | Name |
+| --- | --- | --- |
+| Questions, visit fee, safety rules | `agent/src/agent.py` | `INSTRUCTIONS` |
+| Appointment times | `agent/src/agent.py` | `URGENT_TIMES`, `NORMAL_TIMES` |
+| Voice and AI models | `agent/src/agent.py` | `tts`, `llm` and `stt` in `AgentSession` |
+| Call limit | `agent/src/agent.py` | `CALL_LIMIT_SECONDS` |
+| Silence times and goodbye words | `agent/src/call_ending.py` | the settings at the top |
+
+If the agent runs on LiveKit Cloud, changes go live only after you run `lk agent deploy` in
+the `agent` folder.
+That command reads `agent/livekit.toml`, which Git ignores, so it stays on the computer that
+first deployed the agent. From another computer, run `lk agent deploy --id <agent ID>`.
 
 ## Set up once (Mac)
 
@@ -75,6 +126,7 @@ the AI doesn't hear itself.
 4. Ask for a visit today, pick a time and confirm. Both actions appear under
    **What the AI did**.
 5. Point to the reply speed.
+6. Say "No, that's all." The AI says goodbye and hangs up.
 
 ## If something goes wrong
 
@@ -86,12 +138,9 @@ the AI doesn't hear itself.
 
 - The free LiveKit plan has a monthly limit on AI model use. Press **End call** when you
   finish.
-- Each call ends after 3 minutes. To change this, edit `CALL_LIMIT_SECONDS` in
-  `agent/src/agent.py`, then restart the agent.
 - The page has no sign-in. If you put it online, anyone with the link can start calls and
   use your minutes. The time limit is per call: it doesn't limit how many calls people
   make. Add sign-in or rate limits if that becomes a problem.
-- To change what the receptionist says, edit `INSTRUCTIONS` in `agent/src/agent.py`.
 - Tests that need no LiveKit account: `cd agent && uv run pytest`.
 
 Built from LiveKit's [Python](https://github.com/livekit-examples/agent-starter-python) and
