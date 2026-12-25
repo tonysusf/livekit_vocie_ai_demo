@@ -65,6 +65,8 @@ the visit fee, and never quoting a repair price. The model can still make mistak
 
 If the agent runs on LiveKit Cloud, changes go live only after you run `lk agent deploy` in
 the `agent` folder.
+That command reads `agent/livekit.toml`, which Git ignores, so it stays on the computer that
+first deployed the agent. From another computer, run `lk agent deploy --id <agent ID>`.
 
 ## Set up once (Mac)
 

@@ -31,3 +31,6 @@ KMS
 
 # GitHub CLI
 .github/personal-instructions.md
+
+# Says which LiveKit project and agent to deploy to. Kept only on this computer.
+livekit.toml
