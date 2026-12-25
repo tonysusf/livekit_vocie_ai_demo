@@ -24,13 +24,22 @@ function showMicrophoneError(error: Error) {
 function Demo() {
   const session = useSessionContext();
   const agent = useAgent();
-  const { events, clearEvents } = useDemoEvents(session.room, () => {
-    toast.error('The AI stopped working', {
-      id: 'agent',
-      description:
-        'Look at the agent Terminal window for the reason. Your free AI credits may have run out.',
-    });
-    session.end();
+  const { events, endsAt, clearEvents } = useDemoEvents(session.room, {
+    onAgentError: () => {
+      toast.error('The AI stopped working', {
+        id: 'agent',
+        description:
+          'Look at the agent Terminal window for the reason. Your free AI credits may have run out.',
+      });
+      session.end();
+    },
+    onTimeUp: () => {
+      toast.info('Time is up', {
+        id: 'time-up',
+        description: 'Each demo call has a time limit. Press Talk to start a new one.',
+        duration: 15_000,
+      });
+    },
   });
   const [isStarting, setIsStarting] = useState(false);
   const startAbort = useRef<AbortController>(null);
@@ -87,15 +96,25 @@ function Demo() {
   return (
     <main className="mx-auto grid min-h-svh max-w-7xl gap-4 p-4 lg:h-svh lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:p-6">
       <h1 className="text-2xl font-semibold lg:col-span-2">See inside a voice AI call</h1>
-      <CallPanel isStarting={isStarting} onStart={start} onDeviceError={showMicrophoneError} />
+      <CallPanel
+        isStarting={isStarting}
+        endsAt={endsAt}
+        onStart={start}
+        onDeviceError={showMicrophoneError}
+      />
       <UnderTheHood events={events} />
     </main>
   );
 }
 
+// On LiveKit's free plan, a deployed agent that has been idle can take 10 to 20 seconds to join.
+const AGENT_JOIN_TIMEOUT_MS = 45_000;
+
 export function App() {
   const tokenSource = useMemo(() => TokenSource.endpoint('/api/token'), []);
-  const session = useSession(tokenSource);
+  const session = useSession(tokenSource, {
+    agentConnectTimeoutMilliseconds: AGENT_JOIN_TIMEOUT_MS,
+  });
 
   return (
     <AgentSessionProvider session={session}>

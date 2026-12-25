@@ -4,6 +4,7 @@ Bay Plumbing is a made-up business. Times and bookings are pretend and are
 forgotten when the call ends.
 """
 
+import asyncio
 import logging
 import textwrap
 
@@ -32,6 +33,12 @@ load_dotenv(".env.local")
 
 # The web page asks for the agent by this name. See web/lib/agent.ts
 AGENT_NAME = "bay-plumbing"
+
+# Each call ends after this long. The web page gets the number from here.
+CALL_LIMIT_SECONDS = 3 * 60
+# If the goodbye takes longer than this, end the call anyway.
+GOODBYE_TIMEOUT_SECONDS = 10
+GOODBYE = "I'm sorry, we're out of time for this call. Thanks for calling. Goodbye!"
 
 URGENT_TIMES = ["today at 2 PM", "today at 4 PM"]
 NORMAL_TIMES = ["tomorrow at 9 AM", "tomorrow at 1 PM"]
@@ -118,6 +125,26 @@ class Receptionist(Agent):
         return f"Booked for {time}"
 
 
+async def end_call_at_limit(
+    ctx: JobContext, session: AgentSession, events: DemoEvents
+) -> None:
+    """Wait for the time limit, say goodbye, then end the call for everyone."""
+    await asyncio.sleep(CALL_LIMIT_SECONDS)
+
+    async def say_goodbye() -> None:
+        await events.send_time_up()
+        await session.interrupt(force=True)
+        await session.say(GOODBYE, allow_interruptions=False).wait_for_playout()
+
+    try:
+        await asyncio.wait_for(say_goodbye(), GOODBYE_TIMEOUT_SECONDS)
+    except Exception:
+        logger.warning("could not say goodbye at the time limit", exc_info=True)
+
+    await ctx.delete_room()
+    ctx.shutdown(reason="time limit")
+
+
 server = AgentServer()
 
 
@@ -165,6 +192,15 @@ async def receptionist(ctx: JobContext) -> None:
         ),
     )
     await ctx.connect()
+
+    # The limit runs here, not in the page, so a caller can't switch it off.
+    events.send_time_limit(CALL_LIMIT_SECONDS)
+    timer = asyncio.create_task(end_call_at_limit(ctx, session, events))
+
+    async def stop_timer() -> None:
+        timer.cancel()
+
+    ctx.add_shutdown_callback(stop_timer)
 
     await session.generate_reply(
         instructions="Greet the caller, say this is Bay Plumbing, and ask how you can help."

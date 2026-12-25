@@ -85,8 +85,11 @@ the AI doesn't hear itself.
 
 - The free LiveKit plan has a monthly limit on AI model use. Press **End call** when you
   finish.
-- The token route only works in development. Before you put this online, add sign-in or
-  rate limits so strangers can't use your minutes.
+- Each call ends after 3 minutes. To change this, edit `CALL_LIMIT_SECONDS` in
+  `agent/src/agent.py`, then restart the agent.
+- The page has no sign-in. If you put it online, anyone with the link can start calls and
+  use your minutes. The time limit is per call: it doesn't limit how many calls people
+  make. Add sign-in or rate limits if that becomes a problem.
 - To change what the receptionist says, edit `INSTRUCTIONS` in `agent/src/agent.py`.
 - Tests that need no LiveKit account: `cd agent && uv run pytest`.
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import {
   type AgentState,
   useAgent,
@@ -23,13 +24,28 @@ const STATE_LABELS: Record<AgentState, string> = {
   failed: 'The AI could not join',
 };
 
+/** Counts down to the moment the agent ends the call. */
+function TimeLeft({ endsAt }: { endsAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+
+  const seconds = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return <p className="text-muted-foreground text-sm tabular-nums">{clock} left</p>;
+}
+
 interface CallPanelProps {
   isStarting: boolean;
+  /** When the agent will end the call. Null until the agent starts its timer. */
+  endsAt: number | null;
   onStart: () => void;
   onDeviceError: (error: Error) => void;
 }
 
-export function CallPanel({ isStarting, onStart, onDeviceError }: CallPanelProps) {
+export function CallPanel({ isStarting, endsAt, onStart, onDeviceError }: CallPanelProps) {
   const session = useSessionContext();
   const agent = useAgent();
   const { messages } = useSessionMessages(session);
@@ -47,12 +63,15 @@ export function CallPanel({ isStarting, onStart, onDeviceError }: CallPanelProps
           </p>
         </div>
         {session.isConnected && (
-          <AgentAudioVisualizerBar
-            size="sm"
-            barCount={5}
-            state={agent.state}
-            audioTrack={agent.microphoneTrack}
-          />
+          <div className="flex items-center gap-4">
+            {endsAt !== null && <TimeLeft endsAt={endsAt} />}
+            <AgentAudioVisualizerBar
+              size="sm"
+              barCount={5}
+              state={agent.state}
+              audioTrack={agent.microphoneTrack}
+            />
+          </div>
         )}
       </div>
 

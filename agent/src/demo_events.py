@@ -1,8 +1,8 @@
 """Tells the web page what is happening inside the agent.
 
 The page already gets the transcript and the agent's state (listening, thinking,
-speaking) from LiveKit. This module sends the rest: tool calls, reply speed, and
-interruptions. Each one is a small JSON message, sent through the room as a
+speaking) from LiveKit. This module sends the rest: tool calls, reply speed,
+interruptions, and the time limit. Each one is a small JSON message, sent through the room as a
 LiveKit text stream.
 """
 
@@ -53,6 +53,14 @@ class DemoEvents:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
 
+    def send_time_limit(self, seconds: int) -> None:
+        self._queue.put_nowait({"type": "time_limit", "seconds": seconds})
+
+    async def send_time_up(self) -> None:
+        """Wait until the page has been told, because the room closes soon after."""
+        self._queue.put_nowait({"type": "time_up"})
+        await self._queue.join()
+
     async def _run(self) -> None:
         while True:
             event = await self._queue.get()
@@ -61,6 +69,8 @@ class DemoEvents:
             except Exception:
                 # The side panel is a bonus. It must never break the call.
                 logger.warning("could not send a demo event", exc_info=True)
+            finally:
+                self._queue.task_done()
 
     def _on_tool(self, ev: ToolExecutionUpdatedEvent) -> None:
         update = ev.update

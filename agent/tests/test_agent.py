@@ -2,13 +2,21 @@
 
 import asyncio
 import json
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from livekit.agents import ToolError
 from livekit.agents.llm import ChatMessage
 from livekit.agents.voice.events import ConversationItemAddedEvent
 
-from agent import NORMAL_TIMES, URGENT_TIMES, Receptionist
+import agent as agent_module
+from agent import (
+    GOODBYE,
+    NORMAL_TIMES,
+    URGENT_TIMES,
+    Receptionist,
+    end_call_at_limit,
+)
 from demo_events import DemoEvents
 
 DETAILS = {
@@ -68,3 +76,66 @@ async def test_reply_speed_and_interruption_reach_the_page() -> None:
         "llm_ms": 400,
         "tts_ms": 200,
     }
+
+
+def _fake_call() -> tuple[MagicMock, MagicMock, MagicMock, list[str]]:
+    """A call with no LiveKit connection. The list records what happened, in order."""
+    steps: list[str] = []
+    ctx, session, events = MagicMock(), MagicMock(), MagicMock()
+    events.send_time_up = AsyncMock(side_effect=lambda: steps.append("time_up"))
+    session.interrupt = AsyncMock()
+    speech = MagicMock()
+    speech.wait_for_playout = AsyncMock(side_effect=lambda: steps.append("goodbye"))
+    session.say.return_value = speech
+    ctx.delete_room = AsyncMock(side_effect=lambda: steps.append("delete_room"))
+    ctx.shutdown.side_effect = lambda reason: steps.append("shutdown")
+    return ctx, session, events, steps
+
+
+async def test_time_limit_says_goodbye_then_ends_the_call(monkeypatch) -> None:
+    monkeypatch.setattr(agent_module, "CALL_LIMIT_SECONDS", 0.05)
+    ctx, session, events, steps = _fake_call()
+    task = asyncio.create_task(end_call_at_limit(ctx, session, events))
+    await asyncio.sleep(0.01)
+    assert steps == []
+    await task
+    assert steps == ["time_up", "goodbye", "delete_room", "shutdown"]
+    session.say.assert_called_once_with(GOODBYE, allow_interruptions=False)
+
+
+@pytest.mark.parametrize("problem", ["error", "stuck"])
+async def test_time_limit_ends_the_call_if_goodbye_fails(monkeypatch, problem) -> None:
+    monkeypatch.setattr(agent_module, "CALL_LIMIT_SECONDS", 0)
+    monkeypatch.setattr(agent_module, "GOODBYE_TIMEOUT_SECONDS", 0.05)
+    ctx, session, events, steps = _fake_call()
+    if problem == "error":
+        session.say.side_effect = RuntimeError("AgentSession isn't running")
+    else:
+        session.say.return_value.wait_for_playout = asyncio.Event().wait
+    await end_call_at_limit(ctx, session, events)
+    assert steps == ["time_up", "delete_room", "shutdown"]
+
+
+async def test_time_limit_does_nothing_after_the_caller_leaves(monkeypatch) -> None:
+    monkeypatch.setattr(agent_module, "CALL_LIMIT_SECONDS", 0.02)
+    ctx, session, events, steps = _fake_call()
+    task = asyncio.create_task(end_call_at_limit(ctx, session, events))
+    await asyncio.sleep(0)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    assert task.cancelled()
+    assert steps == []
+
+
+async def test_time_limit_events_reach_the_page() -> None:
+    sent: list[dict] = []
+
+    async def send(text: str) -> None:
+        sent.append(json.loads(text))
+
+    events = DemoEvents(send)
+    task = asyncio.create_task(events._run())
+    events.send_time_limit(180)
+    await events.send_time_up()
+    task.cancel()
+    assert sent == [{"type": "time_limit", "seconds": 180}, {"type": "time_up"}]

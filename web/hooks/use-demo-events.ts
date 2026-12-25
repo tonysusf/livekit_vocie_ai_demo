@@ -32,6 +32,22 @@ interface ErrorEvent {
   type: 'error';
 }
 
+/** The agent started its timer. It ends the call after this many seconds. */
+interface TimeLimitEvent {
+  type: 'time_limit';
+  seconds: number;
+}
+
+/** The limit was reached. The agent says goodbye, then ends the call. */
+interface TimeUpEvent {
+  type: 'time_up';
+}
+
+interface AgentEventHandlers {
+  onAgentError: () => void;
+  onTimeUp: () => void;
+}
+
 /** Adds an event to the list. A tool's second event updates its first one. */
 export function addEvent(events: DemoEvent[], event: DemoEvent): DemoEvent[] {
   if (event.type !== 'tool') return [...events, event];
@@ -42,18 +58,25 @@ export function addEvent(events: DemoEvent[], event: DemoEvent): DemoEvent[] {
 }
 
 /** The events the Python agent sent during this call, oldest first. */
-export function useDemoEvents(room: Room, onAgentError: () => void) {
+export function useDemoEvents(room: Room, handlers: AgentEventHandlers) {
   const [events, setEvents] = useState<DemoEvent[]>([]);
-  const onAgentErrorRef = useRef(onAgentError);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const handlersRef = useRef(handlers);
   useEffect(() => {
-    onAgentErrorRef.current = onAgentError;
+    handlersRef.current = handlers;
   });
 
   useEffect(() => {
     room.registerTextStreamHandler(EVENTS_TOPIC, async (reader) => {
       try {
-        const event = JSON.parse(await reader.readAll()) as DemoEvent | ErrorEvent;
-        if (event.type === 'error') onAgentErrorRef.current();
+        const event = JSON.parse(await reader.readAll()) as
+          | DemoEvent
+          | ErrorEvent
+          | TimeLimitEvent
+          | TimeUpEvent;
+        if (event.type === 'error') handlersRef.current.onAgentError();
+        else if (event.type === 'time_up') handlersRef.current.onTimeUp();
+        else if (event.type === 'time_limit') setEndsAt(Date.now() + event.seconds * 1000);
         else setEvents((previous) => addEvent(previous, event));
       } catch (error) {
         console.warn('Ignored a demo event that could not be read', error);
@@ -62,5 +85,10 @@ export function useDemoEvents(room: Room, onAgentError: () => void) {
     return () => room.unregisterTextStreamHandler(EVENTS_TOPIC);
   }, [room]);
 
-  return { events, clearEvents: () => setEvents([]) };
+  const clearEvents = () => {
+    setEvents([]);
+    setEndsAt(null);
+  };
+
+  return { events, endsAt, clearEvents };
 }
