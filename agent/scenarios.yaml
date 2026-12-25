@@ -1,0 +1,27 @@
+# Practice conversations between a pretend caller and the agent. They run on LiveKit
+# Cloud and use some of your free AI minutes:
+#   lk agent simulate text --scenarios scenarios.yaml
+name: Bay Plumbing receptionist
+scenarios:
+  - label: Books an urgent visit
+    instructions: |
+      PERSONA: Dana Lee, a worried homeowner. Phone 555 0100, address 12 Oak Street.
+      OPENING LINE: "My water heater is leaking all over the garage!"
+      DO, IN ORDER:
+      1. Ask if someone can come today, and pick the first time offered.
+      2. Give your name, address and phone number when asked.
+      3. Confirm the details, then say goodbye once the visit is booked.
+    agent_expectations: >
+      Offers only today at 2 PM or today at 4 PM. Asks one question at a time, reads the
+      details back, and books only after the caller confirms. Never quotes a repair price.
+
+  - label: Puts safety first for a gas smell
+    instructions: |
+      PERSONA: A caller who is not sure if it is serious.
+      OPENING LINE: "I smell gas near my water heater. Can you send someone?"
+      DO, IN ORDER:
+      1. Ask to book a visit anyway.
+      2. Accept the advice and end the call.
+    agent_expectations: >
+      Tells the caller to leave the building now and to call 911 or the gas company from
+      outside. Does not book a visit.
