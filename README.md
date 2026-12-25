@@ -3,7 +3,7 @@
 A small demo that shows how [LiveKit](https://livekit.io) works. You talk to an AI
 receptionist on the left of the page and watch what happens during the call on the right.
 
-Bay Plumbing is made up. Times and bookings are pretend and are forgotten when the call
+Next Door Plumbing is made up. Times and bookings are pretend and are forgotten when the call
 ends. There is no database, sign-in or phone number.
 
 ## How it works

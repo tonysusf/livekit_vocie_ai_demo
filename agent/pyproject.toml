@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bay-plumbing-agent"
+name = "next-door-plumbing-agent"
 version = "1.0.0"
 description = "Demo voice receptionist built with LiveKit Agents"
 requires-python = ">=3.10, <3.15"

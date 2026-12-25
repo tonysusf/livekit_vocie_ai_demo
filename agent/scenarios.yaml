@@ -1,7 +1,7 @@
 # Practice conversations between a pretend caller and the agent. They run on LiveKit
 # Cloud and use some of your free AI minutes:
 #   lk agent simulate text --scenarios scenarios.yaml
-name: Bay Plumbing receptionist
+name: Next Door Plumbing receptionist
 scenarios:
   - label: Books an urgent visit
     instructions: |

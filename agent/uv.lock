@@ -358,7 +358,7 @@ wheels = [
 ]
 
 [[package]]
-name = "bay-plumbing-agent"
+name = "next-door-plumbing-agent"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [

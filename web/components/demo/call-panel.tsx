@@ -57,7 +57,7 @@ export function CallPanel({ isStarting, endsAt, onStart, onDeviceError }: CallPa
     >
       <div className="flex items-center justify-between border-b px-5 py-3">
         <div>
-          <h2 className="font-semibold">Bay Plumbing</h2>
+          <h2 className="font-semibold">Next Door Plumbing</h2>
           <p className="text-muted-foreground text-sm" role="status">
             {session.isConnected ? STATE_LABELS[agent.state] : STATE_LABELS.disconnected}
           </p>
@@ -104,7 +104,7 @@ export function CallPanel({ isStarting, endsAt, onStart, onDeviceError }: CallPa
           </Button>
           <div className="text-muted-foreground max-w-sm text-sm">
             <p>Try saying: &ldquo;My water heater is leaking.&rdquo;</p>
-            <p className="mt-1">Bay Plumbing is made up, and bookings are pretend.</p>
+            <p className="mt-1">Next Door Plumbing is made up, and bookings are pretend.</p>
           </div>
         </div>
       )}

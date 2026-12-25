@@ -1,6 +1,6 @@
-"""Bay Plumbing: a demo voice receptionist built with LiveKit Agents.
+"""Next Door Plumbing: a demo voice receptionist built with LiveKit Agents.
 
-Bay Plumbing is a made-up business. Times and bookings are pretend and are
+Next Door Plumbing is a made-up business. Times and bookings are pretend and are
 forgotten when the call ends.
 """
 
@@ -32,7 +32,7 @@ logger = logging.getLogger("agent")
 load_dotenv(".env.local")
 
 # The web page asks for the agent by this name. See web/lib/agent.ts
-AGENT_NAME = "bay-plumbing"
+AGENT_NAME = "next-door-plumbing"
 
 # Each call ends after this long. The web page gets the number from here.
 CALL_LIMIT_SECONDS = 3 * 60
@@ -45,7 +45,7 @@ NORMAL_TIMES = ["tomorrow at 9 AM", "tomorrow at 1 PM"]
 
 INSTRUCTIONS = textwrap.dedent(
     """\
-    You are the friendly phone receptionist for Bay Plumbing.
+    You are the friendly phone receptionist for Next Door Plumbing.
     Your job is to understand the caller's plumbing problem and book a visit.
 
     # How to speak
@@ -159,7 +159,7 @@ async def receptionist(ctx: JobContext) -> None:
     session = AgentSession(
         stt=inference.STT(model="assemblyai/assemblyai-stt-3-7-realtime-agent"),
         stt_context_options=STTContextOptions(
-            keyterms=["Bay Plumbing"],
+            keyterms=["Next Door Plumbing"],
             keyterm_detection={"enabled": True},
         ),
         llm=inference.LLM(model="google/gemma-4-31b-it"),
@@ -203,7 +203,7 @@ async def receptionist(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(stop_timer)
 
     await session.generate_reply(
-        instructions="Greet the caller, say this is Bay Plumbing, and ask how you can help."
+        instructions="Greet the caller, say this is Next Door Plumbing, and ask how you can help."
     )
 
 

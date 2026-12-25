@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Creates a short-lived token, the "ticket" that lets this browser join one room.
- * The token also asks LiveKit to send the Bay Plumbing agent into that room.
+ * The token also asks LiveKit to send the Next Door Plumbing agent into that room.
  *
  * This route is public: anyone who can open the page can start a call and use your
  * LiveKit minutes. The agent ends each call at its time limit (CALL_LIMIT_SECONDS in
@@ -19,7 +19,7 @@ export async function POST() {
     return new NextResponse('Missing LiveKit settings. See web/.env.example', { status: 500 });
   }
 
-  const roomName = `bay-plumbing-${randomUUID().slice(0, 8)}`;
+  const roomName = `next-door-plumbing-${randomUUID().slice(0, 8)}`;
   const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
     identity: `caller-${randomUUID().slice(0, 8)}`,
     name: 'Caller',
