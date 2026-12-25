@@ -1,7 +1,14 @@
+import { Hanken_Grotesk } from 'next/font/google';
 import localFont from 'next/font/local';
 import { ThemeProvider } from '@/components/app/theme-provider';
 import { cn } from '@/lib/shadcn/utils';
 import '@/styles/globals.css';
+
+const hankenGrotesk = Hanken_Grotesk({
+  display: 'swap',
+  subsets: ['latin'],
+  variable: '--font-hanken-grotesk',
+});
 
 const commitMono = localFont({
   display: 'swap',
@@ -39,13 +46,17 @@ export default function RootLayout({ children }: RootLayoutProps) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(commitMono.variable, 'scroll-smooth font-sans antialiased')}
+      className={cn(
+        hankenGrotesk.variable,
+        commitMono.variable,
+        'font-sans antialiased motion-safe:scroll-smooth'
+      )}
     >
       <head>
-        <title>See inside a voice AI call</title>
+        <title>Next Door Plumbing</title>
         <meta
           name="description"
-          content="A LiveKit demo: talk to an AI receptionist and watch how the call works"
+          content="Tell our AI receptionist what is wrong and book a plumber in one short call. A LiveKit voice AI demo."
         />
       </head>
       <body className="overflow-x-hidden">

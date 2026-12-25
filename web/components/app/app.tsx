@@ -8,15 +8,17 @@ import { AgentSessionProvider } from '@/components/agents-ui/agent-session-provi
 import { StartAudioButton } from '@/components/agents-ui/start-audio-button';
 import { CallPanel } from '@/components/demo/call-panel';
 import { UnderTheHood } from '@/components/demo/under-the-hood';
+import { StreetScene } from '@/components/site/street-scene';
 import { Toaster } from '@/components/ui/sonner';
 import { useDemoEvents } from '@/hooks/use-demo-events';
+import { cn } from '@/lib/shadcn/utils';
 
 function showMicrophoneError(error: Error) {
   toast.error('The microphone is not working', {
     id: 'microphone',
     description:
       error.name === 'NotAllowedError'
-        ? 'Allow the microphone for this page in your browser, then press Talk again.'
+        ? 'Allow the microphone for this page in your browser, then press Talk now again.'
         : 'Check that a microphone is connected and not used by another app.',
   });
 }
@@ -24,19 +26,20 @@ function showMicrophoneError(error: Error) {
 function Demo() {
   const session = useSessionContext();
   const agent = useAgent();
+  const timeUp = useRef(false);
   const { events, endsAt, clearEvents } = useDemoEvents(session.room, {
     onAgentError: () => {
       toast.error('The AI stopped working', {
         id: 'agent',
-        description:
-          'Look at the agent Terminal window for the reason. Your free AI credits may have run out.',
+        description: 'Please wait a moment, then call again.',
       });
       session.end();
     },
     onTimeUp: () => {
+      timeUp.current = true;
       toast.info('Time is up', {
         id: 'time-up',
-        description: 'Each demo call has a time limit. Press Talk to start a new one.',
+        description: 'Each demo call has a time limit. Press Talk now to start a new one.',
         duration: 15_000,
       });
     },
@@ -59,10 +62,11 @@ function Demo() {
   }, [session.internal]);
 
   useEffect(() => {
-    if (!isConnected || agent.state !== 'failed') return;
+    // At the time limit the agent leaves on purpose, a moment before the call closes.
+    if (!isConnected || agent.state !== 'failed' || timeUp.current) return;
     toast.error('The AI did not join the call', {
       id: 'agent',
-      description: 'Check that the agent is running in the other Terminal window.',
+      description: 'Our receptionist may be busy. Please try again in a minute.',
     });
     startAbort.current?.abort();
     end();
@@ -73,6 +77,7 @@ function Demo() {
     const abort = new AbortController();
     startAbort.current = abort;
 
+    timeUp.current = false;
     clearEvents();
     setIsStarting(true);
     try {
@@ -85,7 +90,7 @@ function Demo() {
       } else {
         toast.error('Could not start the call', {
           id: 'start',
-          description: 'Check the LiveKit settings in web/.env.local, then restart the page.',
+          description: 'Please check your internet connection and try again.',
         });
       }
       setIsStarting(false);
@@ -93,17 +98,43 @@ function Demo() {
     }
   };
 
+  // Stays open after the call, so there is time to read it.
+  const showDetails = isConnected || events.length > 0;
+
   return (
-    <main className="mx-auto grid min-h-svh max-w-7xl gap-4 p-4 lg:h-svh lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:p-6">
-      <h1 className="text-2xl font-semibold lg:col-span-2">See inside a voice AI call</h1>
-      <CallPanel
-        isStarting={isStarting}
-        endsAt={endsAt}
-        onStart={start}
-        onDeviceError={showMicrophoneError}
-      />
-      <UnderTheHood events={events} />
-    </main>
+    <section id="call" aria-label="Call us" className="bg-brand text-brand-foreground">
+      <div
+        className={cn(
+          'mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12',
+          !showDetails && 'md:grid-cols-[minmax(0,1fr)_20rem]'
+        )}
+      >
+        {showDetails ? (
+          <div className="order-last lg:order-first">
+            <UnderTheHood events={events} onClose={isConnected ? undefined : clearEvents} />
+          </div>
+        ) : (
+          <div className="flex flex-col justify-between gap-6">
+            <div className="lg:pt-6">
+              <h1 className="text-4xl leading-[1.05] font-bold text-balance sm:text-5xl">
+                Plumbing help from right next door
+              </h1>
+              <p className="mt-4 max-w-lg text-lg text-pretty text-white/85">
+                Tell our AI receptionist what&rsquo;s wrong. It finds a time and books your plumber
+                while you&rsquo;re on the line.
+              </p>
+            </div>
+            <StreetScene className="hidden w-full rounded-2xl md:block" />
+          </div>
+        )}
+        <CallPanel
+          isStarting={isStarting}
+          endsAt={endsAt}
+          onStart={start}
+          onDeviceError={showMicrophoneError}
+        />
+      </div>
+    </section>
   );
 }
 

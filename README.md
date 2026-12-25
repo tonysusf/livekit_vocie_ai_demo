@@ -1,7 +1,7 @@
 # See inside a voice AI call
 
 A small demo that shows how [LiveKit](https://livekit.io) works. You talk to an AI
-receptionist on the left of the page and watch what happens during the call on the right.
+receptionist on a plumbing company's page and watch what happens behind the call.
 
 Next Door Plumbing is made up. Times and bookings are pretend and are forgotten when the call
 ends. There is no database, sign-in or phone number.
@@ -64,15 +64,16 @@ cd web
 pnpm dev
 ```
 
-Open http://localhost:3000, press **Talk** and allow the microphone. Headphones help, so
+Open http://localhost:3000, press **Talk now** and allow the microphone. Headphones help, so
 the AI doesn't hear itself.
 
 ## What to show
 
-1. Press **Talk**. You and the AI agent both appear in the room.
+1. Press **Talk now**. You and the AI agent both appear in the room.
 2. Say "My water heater is leaking." Watch the pipeline light up.
 3. Interrupt the AI while it is talking. It stops and listens.
-4. Ask for a visit today, pick a time and confirm. Both actions appear on the right.
+4. Ask for a visit today, pick a time and confirm. Both actions appear under
+   **What the AI did**.
 5. Point to the reply speed.
 
 ## If something goes wrong

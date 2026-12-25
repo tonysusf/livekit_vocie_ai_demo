@@ -7,13 +7,14 @@ import {
   useParticipants,
   useSessionContext,
 } from '@livekit/components-react';
+import { Button } from '@/components/ui/button';
 import type { DemoEvent, LatencyEvent, ToolEvent } from '@/hooks/use-demo-events';
 import { cn } from '@/lib/shadcn/utils';
 
 function Panel({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="bg-card rounded-xl border p-5">
-      <h2 className="font-semibold">{title}</h2>
+    <section className="bg-card text-card-foreground rounded-xl p-5">
+      <h3 className="font-bold">{title}</h3>
       <p className="text-muted-foreground mb-4 text-sm">{hint}</p>
       {children}
     </section>
@@ -186,18 +187,32 @@ function ActionsPanel({ actions }: { actions: DemoEvent[] }) {
   );
 }
 
-export function UnderTheHood({ events }: { events: DemoEvent[] }) {
+interface UnderTheHoodProps {
+  events: DemoEvent[];
+  /** Set after the call ends, so the visitor can go back to the welcome text. */
+  onClose?: () => void;
+}
+
+export function UnderTheHood({ events, onClose }: UnderTheHoodProps) {
   const replies = events.filter((e) => e.type === 'latency');
   const actions = events.filter((e) => e.type !== 'latency').reverse();
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto">
+    <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold">Behind this call</h2>
+        {onClose && (
+          <Button variant="secondary" onClick={onClose} className="h-11 rounded-full px-5">
+            Close
+          </Button>
+        )}
+      </div>
       <PipelinePanel />
+      <ActionsPanel actions={actions} />
       <div className="grid gap-4 sm:grid-cols-2">
         <RoomPanel />
         <SpeedPanel replies={replies} />
       </div>
-      <ActionsPanel actions={actions} />
     </div>
   );
 }

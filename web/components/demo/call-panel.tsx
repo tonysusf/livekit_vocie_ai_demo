@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Phone } from 'lucide-react';
 import {
   type AgentState,
   useAgent,
@@ -11,9 +12,10 @@ import { AgentAudioVisualizerBar } from '@/components/agents-ui/agent-audio-visu
 import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcript';
 import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/shadcn/utils';
 
 const STATE_LABELS: Record<AgentState, string> = {
-  disconnected: 'Not in a call',
+  disconnected: 'Ready to take your call',
   connecting: 'Waiting for the AI to join',
   'pre-connect-buffering': 'Waiting for the AI to join',
   initializing: 'The AI is getting ready',
@@ -49,15 +51,26 @@ export function CallPanel({ isStarting, endsAt, onStart, onDeviceError }: CallPa
   const session = useSessionContext();
   const agent = useAgent();
   const { messages } = useSessionMessages(session);
+  const { isConnected } = session;
+
+  // On a phone the page gets shorter when the call starts, so bring the call back into view.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (isConnected) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [isConnected]);
 
   return (
     <section
+      ref={panel}
       aria-label="The call"
-      className="bg-card flex h-[80svh] min-h-0 flex-col rounded-xl border lg:h-auto"
+      className={cn(
+        'bg-card text-card-foreground flex min-h-0 scroll-my-3 flex-col overflow-hidden rounded-2xl shadow-xl lg:sticky lg:top-6 lg:h-[36rem] lg:self-start',
+        isConnected && 'h-[calc(100svh-1.5rem)] max-h-[40rem]'
+      )}
     >
-      <div className="flex items-center justify-between border-b px-5 py-3">
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
         <div>
-          <h2 className="font-semibold">Next Door Plumbing</h2>
+          <h2 className="text-lg font-bold">Front desk</h2>
           <p className="text-muted-foreground text-sm" role="status">
             {session.isConnected ? STATE_LABELS[agent.state] : STATE_LABELS.disconnected}
           </p>
@@ -91,21 +104,37 @@ export function CallPanel({ isStarting, endsAt, onStart, onDeviceError }: CallPa
               screenShare: false,
             }}
             onDeviceError={({ error }) => onDeviceError(error)}
-            className="m-3"
+            className={cn(
+              'm-3',
+              // Big enough to tap, and 16px text so iPhones don't zoom in on the chat box.
+              '[&_button]:h-11! [&_button]:min-w-11 [&_textarea]:text-base',
+              // The chat button is red while chat is closed, which looks like an error.
+              "[&_[aria-label='Toggle transcript']]:bg-secondary! [&_[aria-label='Toggle transcript']]:text-secondary-foreground!"
+            )}
           />
         </>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
-          <p className="max-w-sm text-lg text-balance">
-            Talk to an AI receptionist and watch what LiveKit does during the call.
-          </p>
-          <Button size="lg" onClick={onStart} disabled={isStarting} className="rounded-full px-10">
-            {isStarting ? 'Connecting' : 'Talk'}
-          </Button>
-          <div className="text-muted-foreground max-w-sm text-sm">
-            <p>Try saying: &ldquo;My water heater is leaking.&rdquo;</p>
-            <p className="mt-1">Next Door Plumbing is made up, and bookings are pretend.</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8 text-center">
+          <span className="bg-muted text-brand grid size-20 place-items-center rounded-full dark:text-white">
+            <Phone aria-hidden className="size-9" />
+          </span>
+          <div>
+            <p className="text-2xl font-bold text-balance">What can we fix for you?</p>
+            <p className="text-muted-foreground mt-2">
+              Try saying: &ldquo;My water heater is leaking.&rdquo;
+            </p>
           </div>
+          <Button
+            onClick={onStart}
+            disabled={isStarting}
+            className="h-14 w-full max-w-72 rounded-full text-lg font-semibold"
+          >
+            {isStarting ? 'Connecting' : 'Talk now'}
+          </Button>
+          <p className="text-muted-foreground max-w-72 text-sm">
+            This is a demo with an AI voice, and bookings aren&rsquo;t real. Please use a made-up
+            name, address and phone number.
+          </p>
         </div>
       )}
     </section>

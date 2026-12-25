@@ -395,8 +395,8 @@ export function AgentControlBar({
                 'bg-destructive/10 dark:bg-destructive/10 text-destructive hover:bg-destructive/20 dark:hover:bg-destructive/20 focus:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/4 rounded-full font-mono text-xs font-bold tracking-wider'
             )}
           >
-            <span className="sr-only uppercase @sm/agent-control-bar:not-sr-only">
-              End <span className="sr-only @md/agent-control-bar:not-sr-only">call</span>
+            <span className="sr-only @[17rem]/agent-control-bar:not-sr-only">
+              End <span className="sr-only @[17rem]/agent-control-bar:not-sr-only">call</span>
             </span>
           </AgentDisconnectButton>
         )}
